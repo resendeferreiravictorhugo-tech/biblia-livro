@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Bíblia Livro</title>
+<meta name="theme-color" content="#14532d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#14532d;font-family:Georgia,'Times New Roman',serif}
+#book{position:fixed;inset:0}
+.page{background:#f7f0dc;color:#2b2118;overflow:hidden;padding:28px 24px 34px;box-shadow:inset 0 0 40px rgba(120,90,40,.18)}
+.page .head{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a6d3b;text-align:center;margin-bottom:14px;font-family:system-ui,sans-serif}
+.page .chap{font-size:1.35em;font-weight:bold;color:#14532d;margin:10px 0 8px;text-align:center}
+.page p{margin:0;text-align:justify;line-height:1.55;font-size:var(--fs,19px)}
+.page sup{font-size:.62em;color:#8a6d3b;margin:0 3px 0 6px;font-weight:bold}
+.page sup:first-child{margin-left:0}
+.bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:50;transition:opacity .4s;font-family:system-ui,sans-serif}
+.bar.hide{opacity:0;pointer-events:none}
+.bar button{border:0;border-radius:999px;padding:10px 16px;background:rgba(20,83,45,.92);color:#fff;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.35);cursor:pointer}
+#ref{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:50;background:rgba(20,83,45,.88);color:#f7f0dc;padding:6px 16px;border-radius:999px;font-family:system-ui,sans-serif;font-size:14px;transition:opacity .4s;white-space:nowrap}
+#ref.hide{opacity:0}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:none}
+.sheet.open{display:block}
+.panel{position:absolute;left:0;right:0;bottom:0;max-height:82%;overflow:auto;background:#f7f0dc;border-radius:20px 20px 0 0;padding:20px;font-family:system-ui,sans-serif;color:#2b2118}
+.panel h2{margin:0 0 6px;color:#14532d;font-size:20px}
+.panel .sub{font-size:13px;color:#6b5a44;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.grid button,.list button{border:1px solid #d8c9a3;background:#fffdf4;border-radius:10px;padding:11px 8px;font-size:15px;cursor:pointer;color:#2b2118;text-align:left}
+.list{display:flex;flex-direction:column;gap:8px}
+input[type=text]{width:100%;padding:13px;border-radius:10px;border:1px solid #d8c9a3;font-size:17px;margin-bottom:10px}
+.go{width:100%;padding:13px;border:0;border-radius:10px;background:#14532d;color:#fff;font-size:16px;cursor:pointer}
+.verse{border-radius:4px;cursor:pointer}
+.verse.reading{background:#cde6c5;box-shadow:0 0 0 2px #cde6c5}
+.hl-amarelo{background:#fde68a}.hl-verde{background:#a7f3c0}.hl-azul{background:#a5d8ff}.hl-rosa{background:#ffc9d6}
+#audioBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom));z-index:51;display:none;gap:8px;align-items:center;background:rgba(20,83,45,.95);border-radius:999px;padding:8px 12px;font-family:system-ui,sans-serif;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+#audioBar.open{display:flex}
+#audioBar button{border:0;background:transparent;color:#fff;font-size:19px;cursor:pointer;padding:4px 6px}
+#audioBar select{border:0;border-radius:8px;padding:5px;font-size:14px}
+#hlPop{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(120px + env(safe-area-inset-bottom));z-index:52;display:none;gap:10px;background:#fffdf4;border-radius:999px;padding:10px 14px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-family:system-ui,sans-serif;align-items:center}
+#hlPop.open{display:flex}
+#hlPop .cor{width:30px;height:30px;border-radius:50%;border:2px solid #d8c9a3;cursor:pointer}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#f7f0dc;font-size:20px;z-index:40;background:#14532d;text-align:center;padding:24px}
+</style>
+</head>
+<body>
+<div id="loading">Abrindo a Bíblia…</div>
+<div id="book"></div>
+<div id="ref" class="hide"></div>
+<div class="bar hide" id="bar">
+  <button id="btnIndex">☰ Livros</button>
+  <button id="btnSearch">🔎 Buscar</button>
+  <button id="btnMark">🔖</button>
+  <button id="btnFont">A−</button>
+  <button id="btnFont2">A+</button>
+  <button id="btnAudio">▶️ Ouvir</button>
+  <button id="btnHl">🖍️ Grifos</button>
+</div>
+
+<div id="audioBar">
+  <button id="auPrev" title="Versículo anterior">⏮</button>
+  <button id="auPlay" title="Pausar/continuar">⏸</button>
+  <button id="auNext" title="Próximo versículo">⏭</button>
+  <select id="auRate"><option value="0.75">0,75x</option><option value="1" selected>1x</option><option value="1.25">1,25x</option><option value="1.5">1,5x</option><option value="2">2x</option></select>
+  <button id="auStop" title="Parar">⏹</button>
+</div>
+<div id="hlPop">
+  <span style="font-size:14px">Grifar:</span>
+  <div class="cor" data-cor="amarelo" style="background:#fde68a"></div>
+  <div class="cor" data-cor="verde" style="background:#a7f3c0"></div>
+  <div class="cor" data-cor="azul" style="background:#a5d8ff"></div>
+  <div class="cor" data-cor="rosa" style="background:#ffc9d6"></div>
+  <button id="hlRemove" style="border:0;background:transparent;font-size:15px;cursor:pointer">✕ tirar</button>
+</div>
+<div class="sheet" id="sheetHl"><div class="panel">
+  <h2>Meus grifos</h2><div class="sub">Toque num versículo durante a leitura para grifar. Ficam salvos neste aparelho.</div>
+  <div class="list" id="hlList"></div>
+</div></div>
+<div class="sheet" id="sheetIndex"><div class="panel">
+  <h2>Livros da Bíblia</h2>
+  <div class="sub">Texto: Nova Bíblia Viva, edição aberta (CC BY-SA 4.0) — não é a NVI.</div>
+  <div class="grid" id="books"></div>
+  <h2 style="margin-top:20px">Marcadores</h2>
+  <div class="list" id="marks"></div>
+</div></div>
+
+<div class="sheet" id="sheetSearch"><div class="panel">
+  <h2>Buscar passagem</h2>
+  <div class="sub">Exemplos: João 3:16 · Salmos 23 · Gênesis 1</div>
+  <input type="text" id="q" placeholder="Livro capítulo:versículo" autocomplete="off">
+  <button class="go" id="btnGo">Ir para a passagem</button>
+</div></div>
+
+<div class="sheet" id="sheetChaps"><div class="panel">
+  <h2 id="chapTitle"></h2><div class="sub">Escolha o capítulo</div>
+  <div class="grid" id="chaps"></div>
+</div></div>
+
+<script src="page-flip.browser.js"></script>
+<script>
+const BOOKS=[["GEN","Gênesis",50],["EXO","Êxodo",40],["LEV","Levítico",27],["NUM","Números",36],["DEU","Deuteronômio",34],["JOS","Josué",24],["JDG","Juízes",21],["RUT","Rute",4],["1SA","1 Samuel",31],["2SA","2 Samuel",24],["1KI","1 Reis",22],["2KI","2 Reis",25],["1CH","1 Crônicas",29],["2CH","2 Crônicas",36],["EZR","Esdras",10],["NEH","Neemias",13],["EST","Ester",10],["JOB","Jó",42],["PSA","Salmos",150],["PRO","Provérbios",31],["ECC","Eclesiastes",12],["SNG","Cantares",8],["ISA","Isaías",66],["JER","Jeremias",52],["LAM","Lamentações",5],["EZK","Ezequiel",48],["DAN","Daniel",12],["HOS","Oseias",14],["JOL","Joel",3],["AMO","Amós",9],["OBA","Obadias",1],["JON","Jonas",4],["MIC","Miqueias",7],["NAM","Naum",3],["HAB","Habacuque",3],["ZEP","Sofonias",3],["HAG","Ageu",2],["ZEC","Zacarias",14],["MAL","Malaquias",4],["MAT","Mateus",28],["MRK","Marcos",16],["LUK","Lucas",24],["JHN","João",21],["ACT","Atos",28],["ROM","Romanos",16],["1CO","1 Coríntios",16],["2CO","2 Coríntios",13],["GAL","Gálatas",6],["EPH","Efésios",6],["PHP","Filipenses",4],["COL","Colossenses",4],["1TH","1 Tessalonicenses",5],["2TH","2 Tessalonicenses",3],["1TI","1 Timóteo",6],["2TI","2 Timóteo",4],["TIT","Tito",3],["PHM","Filemom",1],["HEB","Hebreus",13],["JAS","Tiago",5],["1PE","1 Pedro",5],["2PE","2 Pedro",3],["1JN","1 João",5],["2JN","2 João",1],["3JN","3 João",1],["JUD","Judas",1],["REV","Apocalipse",22]];
+const $=id=>document.getElementById(id);
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+let pos=JSON.parse(localStorage.getItem('bl-pos')||'{"b":0,"c":1,"v":1}');
+let fontSize=+(localStorage.getItem('bl-font')||19);
+let marks=JSON.parse(localStorage.getItem('bl-marks')||'[]');
+let highlights=JSON.parse(localStorage.getItem('bl-hl')||'{}'); // 'b:c:v' -> cor
+const hlKey=v=>v.b+':'+v.c+':'+v.v;
+let flip=null,pages=[],pageStart=0,building=false,hideTimer=null;
+const cache={};
+async function chapter(b,c){
+  const k=b+'/'+c; if(cache[k])return cache[k];
+  const r=await fetch('https://bible-api.com/data/onbv/'+BOOKS[b][0]+'/'+c);
+  if(!r.ok)throw new Error('rede');
+  const d=await r.json();
+  cache[k]=d.verses.map(v=>({b,c,v:v.verse,t:v.text.trim()}));
+  return cache[k];
+}
+function nextRef(b,c){ if(c<BOOKS[b][2])return[b,c+1]; if(b<65)return[b+1,1]; return null; }
+function prevRef(b,c){ if(c>1)return[b,c-1]; if(b>0)return[b-1,BOOKS[b-1][2]]; return null; }
+async function stream(b,c,dir,count){
+  // junta versículos atravessando capítulos, na direção dir (+1/-1)
+  let out=[],cur=[b,c];
+  while(out.length<count&&cur){
+    const vs=await chapter(cur[0],cur[1]);
+    out=dir>0?out.concat(vs):vs.concat(out);
+    cur=dir>0?nextRef(cur[0],cur[1]):prevRef(cur[0],cur[1]);
+  }
+  return out;
+}
+function charsPerPage(){
+  const w=innerWidth>700?innerWidth/2:innerWidth, h=innerHeight;
+  const lineChars=(w-48)/(fontSize*0.48), lines=(h-110)/(fontSize*1.55);
+  return Math.max(500,Math.floor(lineChars*lines*0.92));
+}
+function paginate(verses){
+  const cap=charsPerPage(),ps=[];let cur=[],len=0;
+  for(const v of verses){
+    const l=v.t.length+6+(v.v===1?30:0);
+    if(len+l>cap&&cur.length){ps.push(cur);cur=[];len=0;}
+    cur.push(v);len+=l;
+  }
+  if(cur.length)ps.push(cur);
+  return ps;
+}
+function pageHTML(vs){
+  let h='<div class="head">'+BOOKS[vs[0].b][1]+' '+vs[0].c+'</div><p>';
+  for(const v of vs){
+    if(v.v===1)h+='</p><div class="chap">'+BOOKS[v.b][1]+' '+v.c+'</div><p>';
+    const cor=highlights[hlKey(v)];
+    h+='<span class="verse'+(cor?' hl-'+cor:'')+'" data-b="'+v.b+'" data-c="'+v.c+'" data-v="'+v.v+'"><sup>'+v.v+'</sup>'+v.t.replace(/</g,'&lt;')+' </span>';
+  }
+  return h+'</p>';
+}
+async function build(anchor){
+  if(building)return; building=true;
+  $('loading').style.display='flex'; $('loading').textContent='Abrindo a Bíblia…';
+  try{
+    const before=await stream(anchor.b,anchor.c,-1,260);
+    const after=await stream(anchor.b,anchor.c,1,520);
+    // versículos antes da âncora (exclusivo) + a partir da âncora
+    const pre=before.filter(v=>v.b<anchor.b||(v.b===anchor.b&&(v.c<anchor.c||(v.c===anchor.c&&v.v<anchor.v))));
+    const post=after.filter(v=>v.b>anchor.b||(v.b===anchor.b&&(v.c>anchor.c||(v.c===anchor.c&&v.v>=anchor.v))));
+    const all=pre.concat(post);
+    pages=paginate(all);
+    pageStart=pages.findIndex(p=>p.some(v=>v.b===anchor.b&&v.c===anchor.c&&v.v>=anchor.v));
+    if(pageStart<0)pageStart=0;
+    if(pageStart%2===1&&innerWidth>700)pageStart--; // par aberto
+    render();
+  }catch(e){ $('loading').textContent='Sem conexão para buscar o texto. Conecte à internet e abra de novo — os capítulos já lidos ficam guardados.'; }
+  building=false;
+}
+function render(){
+  const el=$('book'); el.innerHTML='';
+  document.documentElement.style.setProperty('--fs',fontSize+'px');
+  for(const p of pages){const d=document.createElement('div');d.className='page';d.innerHTML=pageHTML(p);el.appendChild(d);}
+  if(flip){try{flip.destroy();}catch(e){} flip=null;}
+  const wide=innerWidth>700;
+  flip=new St.PageFlip(el,{width:wide?innerWidth/2:innerWidth,height:innerHeight,size:'fixed',
+    minWidth:280,maxWidth:1400,minHeight:400,maxHeight:2400,showCover:false,
+    flippingTime:750,usePortrait:!wide,startPage:pageStart,drawShadow:true,maxShadowOpacity:.35,
+    mobileScrollSupport:false,swipeDistance:24});
+  flip.loadFromHTML(el.querySelectorAll('.page'));
+  flip.on('flip',e=>onFlip(e.data));
+  $('loading').style.display='none';
+  updateRef(pageStart); showBar();
+}
+function onFlip(i){
+  const p=pages[i]; if(!p)return;
+  pos={b:p[0].b,c:p[0].c,v:p[0].v};
+  localStorage.setItem('bl-pos',JSON.stringify(pos));
+  updateRef(i); showBar();
+  if(i>pages.length-5||i<4) build(pos); // remonta a janela nas bordas
+}
+function updateRef(i){
+  const p=pages[i]; if(!p)return;
+  $('ref').textContent=BOOKS[p[0].b][1]+' '+p[0].c+':'+p[0].v+'  ·  Nova Bíblia Viva (edição aberta)';
+}
+function showBar(){
+  $('bar').classList.remove('hide');$('ref').classList.remove('hide');
+  clearTimeout(hideTimer);
+  hideTimer=setTimeout(()=>{$('bar').classList.add('hide');$('ref').classList.add('hide');},3500);
+}
+document.addEventListener('pointerdown',e=>{ if(!e.target.closest('.sheet'))showBar(); });
+// índice
+$('books').innerHTML=BOOKS.map((b,i)=>'<button data-b="'+i+'">'+b[1]+'</button>').join('');
+$('books').onclick=e=>{const b=e.target.dataset.b;if(b===undefined)return;
+  $('chapTitle').textContent=BOOKS[b][1];
+  $('chaps').innerHTML=Array.from({length:BOOKS[b][2]},(_,i)=>'<button data-b="'+b+'" data-c="'+(i+1)+'">'+(i+1)+'</button>').join('');
+  $('sheetIndex').classList.remove('open');$('sheetChaps').classList.add('open');};
+$('chaps').onclick=e=>{const{b,c}=e.target.dataset;if(!b)return;
+  $('sheetChaps').classList.remove('open');pos={b:+b,c:+c,v:1};build(pos);};
+function renderMarks(){
+  $('marks').innerHTML=marks.length?marks.map((m,i)=>'<button data-i="'+i+'">🔖 '+BOOKS[m.b][1]+' '+m.c+':'+m.v+'</button>').join(''):'<div class="sub">Nenhum marcador ainda. Toque no 🔖 durante a leitura.</div>';
+}
+$('marks').onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;
+  $('sheetIndex').classList.remove('open');pos={...marks[i]};build(pos);};
+$('btnIndex').onclick=()=>{renderMarks();$('sheetIndex').classList.add('open');};
+$('btnSearch').onclick=()=>{$('sheetSearch').classList.add('open');setTimeout(()=>$('q').focus(),50);};
+$('btnMark').onclick=()=>{marks.unshift({...pos});marks=marks.slice(0,50);
+  localStorage.setItem('bl-marks',JSON.stringify(marks));$('btnMark').textContent='✅';
+  setTimeout(()=>$('btnMark').textContent='🔖',1200);};
+$('btnFont').onclick=()=>{fontSize=Math.max(15,fontSize-1);localStorage.setItem('bl-font',fontSize);build(pos);};
+$('btnFont2').onclick=()=>{fontSize=Math.min(28,fontSize+1);localStorage.setItem('bl-font',fontSize);build(pos);};
+document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)s.classList.remove('open');}));
+function goSearch(){
+  const m=norm($('q').value).match(/^(.+?)\s+(\d+)(?:\s*[:.]\s*(\d+))?$/);
+  if(!m){alert('Escreva assim: João 3:16');return;}
+  const bi=BOOKS.findIndex(b=>norm(b[1])===m[1]||norm(b[1]).startsWith(m[1]));
+  if(bi<0){alert('Livro não encontrado.');return;}
+  $('sheetSearch').classList.remove('open');
+  pos={b:bi,c:Math.min(+m[2],BOOKS[bi][2]),v:+(m[3]||1)};build(pos);
+}
+$('btnGo').onclick=goSearch;
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter')goSearch();});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>build(pos),350);});
+
+// ===== Grifar versículos (toque no versículo) =====
+let hlTarget=null,downXY=null;
+document.addEventListener('pointerdown',e=>{downXY=[e.clientX,e.clientY];});
+document.addEventListener('click',e=>{
+  if(downXY&&Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1])>12)return; // foi arrasto de virar página
+  const s=e.target.closest('.verse');
+  if(s && !e.target.closest('.sheet')){
+    hlTarget={b:+s.dataset.b,c:+s.dataset.c,v:+s.dataset.v};
+    $('hlPop').classList.add('open'); showBar(); return;
+  }
+  if(!e.target.closest('#hlPop'))$('hlPop').classList.remove('open');
+});
+function applyHl(){
+  document.querySelectorAll('.verse').forEach(s=>{
+    const cor=highlights[s.dataset.b+':'+s.dataset.c+':'+s.dataset.v];
+    s.className='verse'+(cor?' hl-'+cor:'')+(s.classList.contains('reading')?' reading':'');
+  });
+}
+$('hlPop').addEventListener('click',e=>{
+  const cor=e.target.dataset&&e.target.dataset.cor;
+  if(cor&&hlTarget){highlights[hlKey(hlTarget)]=cor;}
+  else if(e.target.id==='hlRemove'&&hlTarget){delete highlights[hlKey(hlTarget)];}
+  else return;
+  localStorage.setItem('bl-hl',JSON.stringify(highlights));
+  applyHl(); $('hlPop').classList.remove('open');
+});
+$('btnHl').onclick=()=>{
+  const ks=Object.keys(highlights).sort((a,b)=>{const x=a.split(':').map(Number),y=b.split(':').map(Number);return x[0]-y[0]||x[1]-y[1]||x[2]-y[2];});
+  $('hlList').innerHTML=ks.length?ks.map(k=>{const[b,c,v]=k.split(':').map(Number);
+    return '<button data-k="'+k+'"><span class="hl-'+highlights[k]+'" style="padding:2px 8px;border-radius:6px">'+BOOKS[b][1]+' '+c+':'+v+'</span></button>';}).join('')
+    :'<div class="sub">Nenhum grifo ainda. Toque num versículo e escolha a cor.</div>';
+  $('sheetHl').classList.add('open');
+};
+$('hlList').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;
+  const[b,c,v]=k.split(':').map(Number);$('sheetHl').classList.remove('open');pos={b,c,v};build(pos);};
+
+// ===== Audiobook (voz do aparelho, português) =====
+// Sequência contínua: atravessa capítulos E livros (terminou um livro,
+// o próximo versículo já é do livro seguinte; idem voltando).
+let au={on:false,paused:false,cur:null,rate:+(localStorage.getItem('bl-rate')||1)};
+$('auRate').value=String(au.rate);
+function ptVoice(){
+  const vs=speechSynthesis.getVoices();
+  return vs.find(v=>/pt[-_]BR/i.test(v.lang))||vs.find(v=>/^pt/i.test(v.lang))||null;
+}
+if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{};
+async function verseAt(b,c,v){
+  const vs=await chapter(b,c);
+  return vs.find(x=>x.v===v)||vs[0];
+}
+async function stepVerse(cur,dir){
+  const vs=await chapter(cur.b,cur.c);
+  const i=vs.findIndex(x=>x.v===cur.v);
+  if(dir>0&&i<vs.length-1)return vs[i+1];
+  if(dir<0&&i>0)return vs[i-1];
+  const ref=dir>0?nextRef(cur.b,cur.c):prevRef(cur.b,cur.c); // próximo livro incluído
+  if(!ref)return null;
+  const nv=await chapter(ref[0],ref[1]);
+  return dir>0?nv[0]:nv[nv.length-1];
+}
+function markReading(cur){
+  document.querySelectorAll('.verse.reading').forEach(s=>s.classList.remove('reading'));
+  const s=document.querySelector('.verse[data-b="'+cur.b+'"][data-c="'+cur.c+'"][data-v="'+cur.v+'"]');
+  if(s){s.classList.add('reading');return true;}
+  return false;
+}
+async function auSpeak(cur){
+  if(!au.on||!cur){auStop();return;}
+  au.cur={b:cur.b,c:cur.c,v:cur.v};
+  pos={...au.cur}; localStorage.setItem('bl-pos',JSON.stringify(pos));
+  if(!markReading(cur)){ await build(pos); markReading(cur); } // vira/remonta até o versículo
+  else{
+    // vira a página automaticamente se o versículo saiu da página visível
+    const pi=pages.findIndex(p=>p.some(v=>v.b===cur.b&&v.c===cur.c&&v.v===cur.v));
+    const now=flip?flip.getCurrentPageIndex():0;
+    const wide=innerWidth>700;
+    if(pi>=0&&pi!==now&&!(wide&&pi===now+1))flip.flip(pi);
+  }
+  const u=new SpeechSynthesisUtterance(cur.t);
+  u.lang='pt-BR'; u.rate=au.rate;
+  const voice=ptVoice(); if(voice)u.voice=voice;
+  u.onend=async()=>{ if(au.on&&!au.paused)auSpeak(await stepVerse(cur,1)); };
+  u.onerror=()=>{};
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+async function auStart(){
+  if(!('speechSynthesis' in window)){alert('Este aparelho não tem leitura em voz alta.');return;}
+  au.on=true;au.paused=false;
+  $('audioBar').classList.add('open');$('auPlay').textContent='⏸';showBar();
+  auSpeak(await verseAt(pos.b,pos.c,pos.v));
+}
+function auStop(){
+  au.on=false;au.paused=false;
+  if('speechSynthesis' in window)speechSynthesis.cancel();
+  $('audioBar').classList.remove('open');
+  document.querySelectorAll('.verse.reading').forEach(s=>s.classList.remove('reading'));
+}
+$('btnAudio').onclick=()=>au.on?auStop():auStart();
+$('auStop').onclick=auStop;
+$('auPlay').onclick=()=>{
+  if(au.paused){au.paused=false;speechSynthesis.resume();$('auPlay').textContent='⏸';}
+  else{au.paused=true;speechSynthesis.pause();$('auPlay').textContent='▶️';}
+};
+$('auRate').onchange=e=>{au.rate=+e.target.value;localStorage.setItem('bl-rate',au.rate);
+  if(au.on&&au.cur)auSpeak(au.cur);};
+$('auNext').onclick=async()=>{if(au.cur)auSpeak(await stepVerse(au.cur,1));};
+$('auPrev').onclick=async()=>{if(au.cur)auSpeak(await stepVerse(au.cur,-1));};
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+build(pos);
+</script>
+</body>
+</html>
