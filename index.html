@@ -47,11 +47,12 @@ input[type=text]{width:100%;padding:13px;border-radius:10px;border:1px solid #d8
 #hlPop.open{display:flex}
 #hlPop .cor{width:30px;height:30px;border-radius:50%;border:2px solid #d8c9a3;cursor:pointer}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#f7f0dc;font-size:20px;z-index:40;background:#14532d;text-align:center;padding:24px}
+@media(max-width:700px){.bar{flex-wrap:wrap;justify-content:center;max-width:96vw}.bar button{padding:8px 11px;font-size:14px}.page{padding:18px 14px}}
 </style>
 </head>
 <body>
 <div id="loading">Abrindo a Bíblia…</div>
-<div id="versao" style="position:fixed;right:10px;bottom:8px;z-index:99;font-size:12px;color:#f7f0dc;background:rgba(20,83,45,.85);padding:2px 8px;border-radius:999px;pointer-events:none">v6</div>
+<div id="versao" style="position:fixed;right:10px;bottom:8px;z-index:99;font-size:12px;color:#f7f0dc;background:rgba(20,83,45,.85);padding:2px 8px;border-radius:999px;pointer-events:none">v7</div>
 <div id="book"></div>
 <div id="ref" class="hide"></div>
 <div class="bar hide" id="bar">
@@ -133,7 +134,7 @@ async function fetchBook(b){
   const guardado=await idbGet(b);
   if(Array.isArray(guardado)&&guardado.length)return guardado;
   // Retry automático: tenta normal, depois furando o cache, depois sem cache.
-  const tentativas=[bookFile(b)+'?v=6',bookFile(b)+'?v=6&r='+Date.now(),bookFile(b)];
+  const tentativas=[bookFile(b)+'?v=7',bookFile(b)+'?v=7&r='+Date.now(),bookFile(b)];
   let erro=null;
   for(const url of tentativas){
     try{
@@ -247,7 +248,7 @@ function render(){
   flip=new St.PageFlip(el,{width:wide?innerWidth/2:innerWidth,height:innerHeight,size:'fixed',
     minWidth:280,maxWidth:1400,minHeight:400,maxHeight:2400,showCover:false,
     flippingTime:750,usePortrait:!wide,startPage:pageStart,drawShadow:true,maxShadowOpacity:.35,
-    mobileScrollSupport:false,swipeDistance:24});
+    mobileScrollSupport:false,swipeDistance:8});
   flip.loadFromHTML(el.querySelectorAll('.page'));
   flip.on('flip',e=>onFlip(e.data));
   const ld=$('loading'); if(ld)ld.remove(); // overlay fora do DOM: nunca mais cobre o texto
@@ -312,6 +313,26 @@ let rz;addEventListener('resize',()=>{
   lastW=innerWidth;lastH=innerHeight;
   clearTimeout(rz);rz=setTimeout(()=>build(pos),450);
 });
+
+
+// Tela externa (fechado) e bordas: gesto curto na área externa vira a página.
+let edgeStart=null;
+document.addEventListener('pointerdown',e=>{
+  if(e.target.closest('.sheet,#bar,#audioBar,#hlPop'))return;
+  const w=innerWidth, x=e.clientX;
+  if(x<w*0.18||x>w*0.82)edgeStart={x,y:e.clientY,side:x<w/2?'left':'right'};
+  else edgeStart=null;
+},true);
+document.addEventListener('pointerup',e=>{
+  if(!edgeStart||!flip)return;
+  const dx=e.clientX-edgeStart.x, dy=Math.abs(e.clientY-edgeStart.y);
+  const side=edgeStart.side; edgeStart=null;
+  if(dy>60)return;
+  try{
+    if(side==='right'&&dx<-18)flip.flipNext('bottom');
+    else if(side==='left'&&dx>18)flip.flipPrev('bottom');
+  }catch(err){}
+},true);
 
 // ===== Grifar versículos (toque no versículo) =====
 let hlTarget=null,downXY=null;
@@ -439,7 +460,7 @@ async function baixarOffline(){
 $('btnOffline').onclick=baixarOffline;
 if(localStorage.getItem('bl-offline'))$('btnOffline').textContent='✅ Baixado! Funciona sem internet';
 
-// v6: nenhum service worker controlando a página (os antigos prendiam
+// v7: nenhum service worker controlando a página (os antigos prendiam
 // versão quebrada no aparelho). Desregistra os que existirem e limpa caches.
 if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations()
   .then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
@@ -451,7 +472,7 @@ setTimeout(()=>{
   const l=$('loading');
   if(l&&l.style.display!=='none'&&!pages.length){
     l.style.display='flex';
-    l.innerHTML='Não consegui carregar o texto da Bíblia (v6).<br>Confira a internet e toque para tentar de novo.<br><br><button onclick="location.reload()" style="padding:12px 22px;border:0;border-radius:999px;background:#f7f0dc;color:#14532d;font-size:16px">Tentar de novo</button>';
+    l.innerHTML='Não consegui carregar o texto da Bíblia (v7).<br>Confira a internet e toque para tentar de novo.<br><br><button onclick="location.reload()" style="padding:12px 22px;border:0;border-radius:999px;background:#f7f0dc;color:#14532d;font-size:16px">Tentar de novo</button>';
   }
 },12000);
 </script>
