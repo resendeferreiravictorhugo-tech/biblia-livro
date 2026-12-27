@@ -51,7 +51,7 @@ input[type=text]{width:100%;padding:13px;border-radius:10px;border:1px solid #d8
 </head>
 <body>
 <div id="loading">Abrindo a Bíblia…</div>
-<div id="versao" style="position:fixed;right:10px;bottom:8px;z-index:99;font-size:12px;color:#f7f0dc;background:rgba(20,83,45,.85);padding:2px 8px;border-radius:999px;pointer-events:none">v5</div>
+<div id="versao" style="position:fixed;right:10px;bottom:8px;z-index:99;font-size:12px;color:#f7f0dc;background:rgba(20,83,45,.85);padding:2px 8px;border-radius:999px;pointer-events:none">v6</div>
 <div id="book"></div>
 <div id="ref" class="hide"></div>
 <div class="bar hide" id="bar">
@@ -133,7 +133,7 @@ async function fetchBook(b){
   const guardado=await idbGet(b);
   if(Array.isArray(guardado)&&guardado.length)return guardado;
   // Retry automático: tenta normal, depois furando o cache, depois sem cache.
-  const tentativas=[bookFile(b)+'?v=5',bookFile(b)+'?v=5&r='+Date.now(),bookFile(b)];
+  const tentativas=[bookFile(b)+'?v=6',bookFile(b)+'?v=6&r='+Date.now(),bookFile(b)];
   let erro=null;
   for(const url of tentativas){
     try{
@@ -205,7 +205,7 @@ async function build(anchor){
   if(building){pendingBuild={...anchor};return;}
   building=true;
   const primeira=!flip;
-  if(primeira){$('loading').style.display='flex'; $('loading').textContent='Abrindo a Bíblia…';}
+  if(primeira&&$('loading')){$('loading').style.display='flex'; $('loading').textContent='Abrindo a Bíblia…';}
   try{
     const before=await stream(anchor.b,anchor.c,-1,700);
     const after=await stream(anchor.b,anchor.c,1,1400);
@@ -223,21 +223,25 @@ async function build(anchor){
     render();
   }catch(e){
     // Se já havia texto na tela, mantém ele; só mostra erro na abertura.
-    if(primeira){$('loading').style.display='flex';
+    if(primeira&&$('loading')){$('loading').style.display='flex';
       $('loading').innerHTML='Não consegui carregar o texto da Bíblia.<br>Confira a internet e toque para tentar de novo.<br><br><button id="btnRetry" style="padding:12px 22px;border:0;border-radius:999px;background:#f7f0dc;color:#14532d;font-size:16px">Tentar de novo</button>';
       $('btnRetry').onclick=()=>build(pos); showBar();}
-    else $('loading').style.display='none';
+    else if($('loading'))$('loading').style.display='none';
   }
   building=false;
   if(pendingBuild){const p=pendingBuild;pendingBuild=null;build(p);}
 }
 function render(){
-  const el=$('book');
   document.documentElement.style.setProperty('--fs',fontSize+'px');
-  // Destrói a instância antiga ANTES de limpar: limpar primeiro deixava
-  // o StPageFlip com referências mortas e a tela podia ficar em branco.
+  // CAUSA RAIZ do "passa uma página e fica tudo verde": o destroy() da
+  // StPageFlip faz this.block.remove() — apaga o próprio #book da tela.
+  // Montar o livro novo no elemento removido deixava só o fundo verde.
+  // Por isso cada remontagem cria um #book NOVO no lugar do antigo.
   if(flip){try{flip.destroy();}catch(e){} flip=null;}
-  el.innerHTML='';
+  const velho=$('book');
+  const el=document.createElement('div'); el.id='book';
+  if(velho&&velho.parentNode)velho.parentNode.replaceChild(el,velho);
+  else document.body.insertBefore(el,document.body.firstChild);
   for(const p of pages){const d=document.createElement('div');d.className='page';d.innerHTML=pageHTML(p);el.appendChild(d);}
   const wide=innerWidth>700;
   flip=new St.PageFlip(el,{width:wide?innerWidth/2:innerWidth,height:innerHeight,size:'fixed',
@@ -246,7 +250,7 @@ function render(){
     mobileScrollSupport:false,swipeDistance:24});
   flip.loadFromHTML(el.querySelectorAll('.page'));
   flip.on('flip',e=>onFlip(e.data));
-  $('loading').style.display='none';
+  const ld=$('loading'); if(ld)ld.remove(); // overlay fora do DOM: nunca mais cobre o texto
   updateRef(pageStart); showBar();
 }
 function onFlip(i){
@@ -435,7 +439,7 @@ async function baixarOffline(){
 $('btnOffline').onclick=baixarOffline;
 if(localStorage.getItem('bl-offline'))$('btnOffline').textContent='✅ Baixado! Funciona sem internet';
 
-// v5: nenhum service worker controlando a página (os antigos prendiam
+// v6: nenhum service worker controlando a página (os antigos prendiam
 // versão quebrada no aparelho). Desregistra os que existirem e limpa caches.
 if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations()
   .then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
@@ -447,7 +451,7 @@ setTimeout(()=>{
   const l=$('loading');
   if(l&&l.style.display!=='none'&&!pages.length){
     l.style.display='flex';
-    l.innerHTML='Não consegui carregar o texto da Bíblia (v5).<br>Confira a internet e toque para tentar de novo.<br><br><button onclick="location.reload()" style="padding:12px 22px;border:0;border-radius:999px;background:#f7f0dc;color:#14532d;font-size:16px">Tentar de novo</button>';
+    l.innerHTML='Não consegui carregar o texto da Bíblia (v6).<br>Confira a internet e toque para tentar de novo.<br><br><button onclick="location.reload()" style="padding:12px 22px;border:0;border-radius:999px;background:#f7f0dc;color:#14532d;font-size:16px">Tentar de novo</button>';
   }
 },12000);
 </script>
