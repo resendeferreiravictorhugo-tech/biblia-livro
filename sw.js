@@ -1,6 +1,6 @@
 // Bíblia Livro offline: aplicativo + texto completo (biblia.json)
 // ficam guardados no aparelho; depois de baixar/instalar, roda sem internet.
-const APP='biblia-livro-v2';
+const APP='biblia-livro-v3';
 const ASSETS=['.','index.html','page-flip.browser.js','biblia.json','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(APP).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==APP).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
