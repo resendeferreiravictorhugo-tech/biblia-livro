@@ -1,14 +1,19 @@
-const APP='biblia-livro-v1',TXT='biblia-texto-v1';
-const ASSETS=['.','index.html','page-flip.browser.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+// Bíblia Livro offline: aplicativo + texto completo (biblia.json)
+// ficam guardados no aparelho; depois de baixar/instalar, roda sem internet.
+const APP='biblia-livro-v2';
+const ASSETS=['.','index.html','page-flip.browser.js','biblia.json','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(APP).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==APP&&k!==TXT).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==APP).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
-  const u=new URL(e.request.url);
-  if(u.hostname==='bible-api.com'){ // capítulos lidos ficam guardados p/ ler offline
-    e.respondWith(caches.open(TXT).then(async c=>{
-      const hit=await c.match(e.request); if(hit)return hit;
-      const r=await fetch(e.request); if(r.ok)c.put(e.request,r.clone()); return r;
-    })); return;
-  }
-  e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request)));
+  if(e.request.method!=='GET')return;
+  e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(hit=>{
+    if(hit)return hit;
+    return fetch(e.request).then(r=>{
+      if(r.ok&&new URL(e.request.url).origin===self.location.origin){
+        const copia=r.clone();
+        caches.open(APP).then(c=>c.put(e.request,copia));
+      }
+      return r;
+    }).catch(()=>e.request.mode==='navigate'?caches.match('index.html'):Response.error());
+  }));
 });

@@ -85,6 +85,7 @@ input[type=text]{width:100%;padding:13px;border-radius:10px;border:1px solid #d8
 <div class="sheet" id="sheetIndex"><div class="panel">
   <h2>Livros da Bíblia</h2>
   <div class="sub">Texto: Nova Bíblia Viva, edição aberta (CC BY-SA 4.0) — não é a NVI.</div>
+  <button class="go" id="btnOffline" style="margin-bottom:14px">⬇️ Baixar para ler offline</button>
   <div class="grid" id="books"></div>
   <h2 style="margin-top:20px">Marcadores</h2>
   <div class="list" id="marks"></div>
@@ -113,13 +114,23 @@ let marks=JSON.parse(localStorage.getItem('bl-marks')||'[]');
 let highlights=JSON.parse(localStorage.getItem('bl-hl')||'{}'); // 'b:c:v' -> cor
 const hlKey=v=>v.b+':'+v.c+':'+v.v;
 let flip=null,pages=[],pageStart=0,building=false,hideTimer=null;
+// Texto completo embutido no aplicativo (biblia.json, mesmo endereço):
+// funciona offline depois de baixar/instalar, sem depender de internet.
+let BIBLIA=null,bibliaPromise=null;
+function loadBiblia(){
+  if(BIBLIA)return Promise.resolve(BIBLIA);
+  if(!bibliaPromise)bibliaPromise=fetch('biblia.json')
+    .then(r=>{if(!r.ok)throw new Error('dados');return r.json();})
+    .then(d=>{BIBLIA=d.livros;return BIBLIA;})
+    .catch(e=>{bibliaPromise=null;throw e;});
+  return bibliaPromise;
+}
 const cache={};
 async function chapter(b,c){
   const k=b+'/'+c; if(cache[k])return cache[k];
-  const r=await fetch('https://bible-api.com/data/onbv/'+BOOKS[b][0]+'/'+c);
-  if(!r.ok)throw new Error('rede');
-  const d=await r.json();
-  cache[k]=d.verses.map(v=>({b,c,v:v.verse,t:v.text.trim()}));
+  const livros=await loadBiblia();
+  const textos=(livros[b]&&livros[b][c-1])||[];
+  cache[k]=textos.map((t,i)=>({b,c,v:i+1,t}));
   return cache[k];
 }
 function nextRef(b,c){ if(c<BOOKS[b][2])return[b,c+1]; if(b<65)return[b+1,1]; return null; }
@@ -173,7 +184,7 @@ async function build(anchor){
     if(pageStart<0)pageStart=0;
     if(pageStart%2===1&&innerWidth>700)pageStart--; // par aberto
     render();
-  }catch(e){ $('loading').textContent='Sem conexão para buscar o texto. Conecte à internet e abra de novo — os capítulos já lidos ficam guardados.'; }
+  }catch(e){ $('loading').innerHTML='Não consegui carregar o texto da Bíblia.<br><br><button onclick="location.reload()" style="padding:12px 22px;border:0;border-radius:999px;background:#f7f0dc;color:#14532d;font-size:16px">Tentar de novo</button>'; }
   building=false;
 }
 function render(){
@@ -348,6 +359,23 @@ $('auRate').onchange=e=>{au.rate=+e.target.value;localStorage.setItem('bl-rate',
   if(au.on&&au.cur)auSpeak(au.cur);};
 $('auNext').onclick=async()=>{if(au.cur)auSpeak(await stepVerse(au.cur,1));};
 $('auPrev').onclick=async()=>{if(au.cur)auSpeak(await stepVerse(au.cur,-1));};
+
+// Baixar para offline: guarda aplicativo + texto completo no aparelho.
+async function baixarOffline(){
+  const btn=$('btnOffline'); btn.disabled=true; btn.textContent='Baixando a Bíblia…';
+  try{
+    await loadBiblia();
+    if('caches' in window){
+      const c=await caches.open('biblia-livro-v2');
+      await c.addAll(['.','index.html','page-flip.browser.js','biblia.json','manifest.webmanifest','icon-192.png','icon-512.png']);
+    }
+    btn.textContent='✅ Baixado! Funciona sem internet';
+    localStorage.setItem('bl-offline','1');
+  }catch(e){ btn.textContent='Não baixou. Conecte à internet e toque de novo'; }
+  btn.disabled=false;
+}
+$('btnOffline').onclick=baixarOffline;
+if(localStorage.getItem('bl-offline'))$('btnOffline').textContent='✅ Baixado! Funciona sem internet';
 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 build(pos);

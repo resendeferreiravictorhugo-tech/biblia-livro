@@ -12,8 +12,11 @@ e livros em sequência (terminou um livro, o próximo já começa).
   versículo e virada automática, atravessando os 66 livros.
 - Grifos: toque num versículo e escolha a cor do marca-texto;
   ficam salvos no aparelho, com lista em "Grifos".
-- PWA instalável: manifest, ícones e service worker (capítulos lidos
-  ficam guardados para leitura offline), tela cheia ao instalar.
+- PWA instalável e offline: o texto completo (66 livros, 1.189
+  capítulos) vai embutido em `biblia.json`; manifest, ícones e
+  service worker guardam aplicativo + texto no aparelho, com botão
+  "Baixar para ler offline" no índice. Tela cheia ao instalar.
 
 Texto bíblico: Nova Bíblia Viva, edição aberta (Biblica® Open Nova
-Bíblia Viva 2007, CC BY-SA 4.0), via bible-api.com — não é a NVI.
+Bíblia Viva 2007, CC BY-SA 4.0), obtido via bible-api.com e
+embutido no aplicativo — não é a NVI.
