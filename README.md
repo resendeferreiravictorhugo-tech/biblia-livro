@@ -20,3 +20,11 @@ e livros em sequência (terminou um livro, o próximo já começa).
 Texto bíblico: Nova Bíblia Viva, edição aberta (Biblica® Open Nova
 Bíblia Viva 2007, CC BY-SA 4.0), obtido via bible-api.com e
 embutido no aplicativo — não é a NVI.
+
+## Dados offline (v4)
+
+O texto vai dividido por livro (`livro-00.json` … `livro-65.json`),
+um arquivo pequeno por livro, para nenhum capítulo depender de baixar
+a Bíblia inteira de uma vez. O service worker (`biblia-livro-v4`) busca
+o `index.html` sempre na rede primeiro, guarda os livros em cache e
+apaga caches de versões antigas na ativação.

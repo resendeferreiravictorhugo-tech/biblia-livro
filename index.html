@@ -114,22 +114,38 @@ let marks=JSON.parse(localStorage.getItem('bl-marks')||'[]');
 let highlights=JSON.parse(localStorage.getItem('bl-hl')||'{}'); // 'b:c:v' -> cor
 const hlKey=v=>v.b+':'+v.c+':'+v.v;
 let flip=null,pages=[],pageStart=0,building=false,hideTimer=null,pendingBuild=null,lastW=innerWidth,lastH=innerHeight;
-// Texto completo embutido no aplicativo (biblia.json, mesmo endereço):
-// funciona offline depois de baixar/instalar, sem depender de internet.
-let BIBLIA=null,bibliaPromise=null;
-function loadBiblia(){
-  if(BIBLIA)return Promise.resolve(BIBLIA);
-  if(!bibliaPromise)bibliaPromise=fetch('biblia.json')
-    .then(r=>{if(!r.ok)throw new Error('dados');return r.json();})
-    .then(d=>{BIBLIA=d.livros;return BIBLIA;})
-    .catch(e=>{bibliaPromise=null;throw e;});
-  return bibliaPromise;
+// Texto dividido por livro (livro-00.json … livro-65.json, mesmo endereço):
+// nenhum capítulo depende de baixar a Bíblia inteira de uma vez, e cada
+// livro já lido fica guardado no aparelho pelo service worker (offline).
+const bookCache={},bookPromise={};
+const bookFile=b=>'livro-'+String(b).padStart(2,'0')+'.json';
+async function fetchBook(b){
+  // Retry automático: tenta normal, depois furando o cache, depois sem cache.
+  const tentativas=[bookFile(b)+'?v=4',bookFile(b)+'?v=4&r='+Date.now(),bookFile(b)];
+  let erro=null;
+  for(const url of tentativas){
+    try{
+      const r=await fetch(url,url.includes('&r=')?{cache:'reload'}:undefined);
+      if(!r.ok)throw new Error('http '+r.status);
+      const d=await r.json();
+      if(!Array.isArray(d)||!d.length)throw new Error('dados vazios');
+      return d;
+    }catch(e){erro=e;}
+  }
+  throw erro||new Error('sem dados');
+}
+function loadBook(b){
+  if(bookCache[b])return Promise.resolve(bookCache[b]);
+  if(!bookPromise[b])bookPromise[b]=fetchBook(b)
+    .then(d=>{bookCache[b]=d;return d;})
+    .catch(e=>{bookPromise[b]=null;throw e;});
+  return bookPromise[b];
 }
 const cache={};
 async function chapter(b,c){
   const k=b+'/'+c; if(cache[k])return cache[k];
-  const livros=await loadBiblia();
-  const textos=(livros[b]&&livros[b][c-1])||[];
+  const livro=await loadBook(b);
+  const textos=livro[c-1]||[];
   cache[k]=textos.map((t,i)=>({b,c,v:i+1,t}));
   return cache[k];
 }
@@ -195,7 +211,9 @@ async function build(anchor){
     render();
   }catch(e){
     // Se já havia texto na tela, mantém ele; só mostra erro na abertura.
-    if(primeira)$('loading').innerHTML='Não consegui carregar o texto da Bíblia.<br><br><button onclick="location.reload()" style="padding:12px 22px;border:0;border-radius:999px;background:#f7f0dc;color:#14532d;font-size:16px">Tentar de novo</button>';
+    if(primeira){$('loading').style.display='flex';
+      $('loading').innerHTML='Não consegui carregar o texto da Bíblia.<br>Confira a internet e toque para tentar de novo.<br><br><button id="btnRetry" style="padding:12px 22px;border:0;border-radius:999px;background:#f7f0dc;color:#14532d;font-size:16px">Tentar de novo</button>';
+      $('btnRetry').onclick=()=>build(pos); showBar();}
     else $('loading').style.display='none';
   }
   building=false;
@@ -387,24 +405,33 @@ $('auRate').onchange=e=>{au.rate=+e.target.value;localStorage.setItem('bl-rate',
 $('auNext').onclick=async()=>{if(au.cur)auSpeak(await stepVerse(au.cur,1));};
 $('auPrev').onclick=async()=>{if(au.cur)auSpeak(await stepVerse(au.cur,-1));};
 
-// Baixar para offline: guarda aplicativo + texto completo no aparelho.
+// Baixar para offline: guarda aplicativo + os 66 livros no aparelho,
+// um arquivo pequeno por vez, conferindo cada um.
 async function baixarOffline(){
-  const btn=$('btnOffline'); btn.disabled=true; btn.textContent='Baixando a Bíblia…';
+  const btn=$('btnOffline'); btn.disabled=true;
   try{
-    await loadBiblia();
+    const shell=['.','index.html','page-flip.browser.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+    const livros=BOOKS.map((_,i)=>bookFile(i)+'?v=4');
     if('caches' in window){
-      const c=await caches.open('biblia-livro-v3');
-      await c.addAll(['.','index.html','page-flip.browser.js','biblia.json','manifest.webmanifest','icon-192.png','icon-512.png']);
+      const c=await caches.open('biblia-livro-v4');
+      for(const u of shell){try{await c.add(u);}catch(e){}}
+      let ok=0;
+      for(const u of livros){
+        btn.textContent='Baixando a Bíblia… '+ok+'/66 livros';
+        await c.add(u); ok++;
+      }
+    }else{
+      for(let i=0;i<66;i++){btn.textContent='Baixando a Bíblia… '+i+'/66 livros';await loadBook(i);}
     }
     btn.textContent='✅ Baixado! Funciona sem internet';
     localStorage.setItem('bl-offline','1');
-  }catch(e){ btn.textContent='Não baixou. Conecte à internet e toque de novo'; }
+  }catch(e){ btn.textContent='Não baixou tudo. Conecte à internet e toque de novo'; }
   btn.disabled=false;
 }
 $('btnOffline').onclick=baixarOffline;
 if(localStorage.getItem('bl-offline'))$('btnOffline').textContent='✅ Baixado! Funciona sem internet';
 
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
 build(pos);
 </script>
 </body>
